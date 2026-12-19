@@ -1,22 +1,57 @@
-# `aj-novel-importer`
+# AJ Novel Importer
 
-**Long-form Text ETL & Project Initialization Engine** — A local-first, zero-LLM, MIT-licensed Python engine that transforms large, inconsistently encoded raw text files and auxiliary materials into traceable, verifiable, and incrementally manageable project datasets.
+[![CI](https://github.com/kanghozheng/aj-novel-importer/actions/workflows/ci.yml/badge.svg)](https://github.com/kanghozheng/aj-novel-importer/actions/workflows/ci.yml) · [简体中文](README.zh-CN.md) · Python 3.11+ · [MIT](LICENSE)
 
-Long-form Chinese novels (500K–2M+ characters) are the first landing scenario; the architecture generalizes naturally to knowledge-base preprocessing, RAG corpus cleaning, and long-term agent memory initialization.
+Split long Chinese manuscripts into chapter files, keep outlines separate, and verify the export against a manifest. The CLI runs locally without an LLM or database.
 
----
+## Try the sample
 
-## Key Engineering Highlights
+The [sample manuscript](examples/sample-novel/sample_novel.txt) restarts chapter numbering in volume two. Line 8 contains “第一章” inside dialogue. The importer keeps the sentence in its chapter and flags it for review in the [audit report](examples/sample-manifest/import_report.md).
 
-- **Strict Layer Decoupling (Zero Third-Party Deps in Core)**: `core/` and `analysis/` are 100% pure Python 3.11+ standard library (enforced by AST boundary tests). Pydantic v2 validates only chapter/manifest boundaries in `contracts/`; `typer-slim` is confined to `cli.py`.
-- **Two-Pass Binary Streaming (`64 KiB` Chunks)**: Tracks exact physical `[byte_start, byte_end)` offsets with C-accelerated `bytearray.find()` scanning, strict end-to-end decoding (zero silent byte replacement), and `O(single chapter)` rolling export memory.
-- **Multi-Encoding Confidence Gate**: BOM probe + head/mid/tail `3 × 64 KiB` sampling scoring strict decode survival, `U+FFFD` replacement ratio, and GB2312 Level-1 common CJK plausibility—blocking ambiguous inputs (Exit Code `3`) instead of silently creating Mojibake.
-- **Five-Layer Chapter Recognition State Machine**: Guards against dialogue pseudo-headings (`"第一章讲的是……"`) and leading bare TOC clusters while distinguishing true micro-chapters (`TOC_MAX_GAP_NON_WS_CHARS = 4`). Low-confidence candidates are **never silently dropped**.
-- **Segment Ownership Ledger & 4-Layer Provenance**: Proves **zero silent text loss** via contiguous byte-gap auditing (`unassigned_gap_bytes == 0`) + exact non-whitespace visible-character stream SHA-256 conservation. Tracks `source_sha256`, `raw_slice_sha256`, `chapter_sha256`, and `normalized_sha256` (Unicode `NFC` + LF + trailing whitespace trim).
-- **Atomic Safe Writes & Windows Lock Recovery**: Same-volume `Stage -> Verify (disk readback SHA-256) -> Backup -> Commit` with `.aj_recovery_*.json` crash journals, bounded retry backoff for transient Windows `PermissionError`, and compensating backup rollback.
-- **4-Tier Multi-Feature Incremental Diff**: Prevents renumbering avalanches after mid-book insertions via Tier 1A full hash, Tier 1B **renumber-invariant body+title hash**, Tier 2/3 anchor + 3-gram Jaccard (`fuzzy_pool_prefilter_threshold = 200` guard), and Tier 4 reciprocal Top-1 `ambiguous` isolation.
+From the repository root in an active virtual environment, choose a new output directory.
 
----
+```shell
+python -m pip install -e ".[dev]"
+aj-novel-import preview --source examples/sample-novel/sample_novel.txt
+aj-novel-import import --source examples/sample-novel/sample_novel.txt --output ./my_project --materials examples/sample-outline/outline.md --materials examples/sample-outline/worldbuilding.yaml --material-type outline.md=outline --material-type worldbuilding.yaml=worldbuilding --outline-status complete
+aj-novel-import check ./my_project
+```
+
+The check should report `verified_chapters=5 verified_materials=2 recovery_warnings=0`. The five files include front matter and four numbered exports.
+
+```text
+my_project/
+├── 正文/
+│   ├── 0000_front_matter.md
+│   ├── vol_001_第一卷_朔风初起/
+│   └── vol_002_第二卷_沧浪问道/
+├── project_materials/
+├── 待确认/
+├── 审读/
+├── import_manifest.json
+├── import_report.md
+└── workspace_meta.json
+```
+
+Use `--profile generic` for plain-text chapters. The `--force` option replaces the whole target directory. Keep source files and templates outside it. [CLI reference and exit codes](docs/cli-reference.md)
+
+## How a manuscript becomes a project
+
+```mermaid
+flowchart LR
+    A["Source text"] --> B["Detect encoding"]
+    B --> C["Scan chapter boundaries"]
+    C --> D["Export byte ranges"]
+    E["Outline and notes"] --> F["Stage separate files"]
+    D --> F
+    F --> G{"Verify hashes"}
+    G -->|Pass| H["Publish directory"]
+    G -->|Fail| I["Discard staging"]
+```
+
+- **Provenance.** Two streaming passes track original byte ranges and verify non-whitespace content across the export. [Data contracts](docs/data-contracts.md)
+- **Recovery.** Input overlap checks run before staging. Replacement uses a temporary backup and journal to recover from a failed directory switch. [Fault-injection tests](tests/integration/test_recovery.py)
+- **Revision matching.** The [Python service](src/aj_novel_importer/services/incremental.py) compares hashes, titles and character trigrams to identify renumbered chapters and flag ambiguous matches. [200-chapter test](tests/integration/test_incremental.py)
 
 ## Three-Branch Data Governance (Separation of Powers)
 
@@ -28,48 +63,23 @@ Long-form Chinese novels (500K–2M+ characters) are the first landing scenario;
 
 ---
 
-## Quick Start
+## Synthetic import benchmark
 
-```bash
-pip install -e ".[dev]"
+Measured on Windows with Python 3.11.7 and `tracemalloc` enabled. Each corpus had one excluded warmup. FP and FN are summed over all measured rounds.
 
-# 1. Read-only preview (encoding, split counts, low-confidence candidates, batches)
-aj-novel-import preview --source examples/sample-novel/sample_novel.txt
+![Mean import time and peak memory across five synthetic inputs](docs/benchmark.svg)
 
-# 2. Initialize an aj-novel project (verbatim .md chapters + Clean-Room MIT placeholders)
-aj-novel-import import \
-  --source examples/sample-novel/sample_novel.txt \
-  --output ./my_project \
-  --materials examples/sample-outline/outline.md \
-  --materials examples/sample-outline/worldbuilding.yaml \
-  --material-type outline.md=outline \
-  --material-type worldbuilding.yaml=worldbuilding \
-  --outline-status complete
+| Corpus | Chapters | N | Mean (s) | P95 (s) | Max RSS (MiB) | FP / FN |
+|---|---:|---:|---:|---:|---:|---:|
+| 500K (UTF-8) | 167 | 5 | 4.673 | 4.786 | 39.45 | 0 / 0 |
+| 1M (UTF-8) | 334 | 5 | 8.955 | 9.037 | 43.38 | 0 / 0 |
+| 2M (UTF-8) | 667 | 5 | 18.775 | 20.137 | 53.52 | 0 / 0 |
+| 2M (GB18030) | 667 | 5 | 20.240 | 20.582 | 53.89 | 0 / 0 |
+| Stress-10K | 10,000 | 3 | 120.782 | 124.621 | 252.54 | 0 / 0 |
 
-# 3. Initialize a generic ETL project (core evidence layer only, .txt chapters)
-aj-novel-import import --source examples/sample-novel/sample_novel.txt --output ./etl_out --profile generic
+All 23 measured imports passed content conservation. The two fault-injection checks ran separately. Results cover deterministic synthetic inputs only. Small samples limit interpretation of P95.
 
-# 4. Offline anti-tampering & crash-journal integrity audit
-aj-novel-import check ./my_project
-```
-
-Full flags and exit codes (`0/1/2/3/4/5/6/10`): see [docs/cli-reference.md](docs/cli-reference.md).
-
----
-
-## Real Benchmark Summary (`v1.0.0`)
-
-Measured via isolated cold-start subprocesses (`python -m tests.performance.benchmark_suite`, `SEED = 20260101`, Windows NTFS, 12 logical CPUs, 15.9 GB RAM, Python 3.11.7). Full breakdown and uninstrumented note in [engineering/benchmark-results.md](engineering/benchmark-results.md).
-
-| Corpus | Size | Chapters | Encoding (Conf.) | Layout | `N` | Mean / P95 Time (`tracemalloc` on) | Peak RSS | `tracemalloc` Peak | False / Missed Split | Conservation / Rollback |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `Corpus-500K (UTF-8)` | 1.49 MB | 167 | `utf-8` (0.9843) | `volume_partitioned` | 5 | 4.579 s / 4.655 s | 36.05 MB | 2.115 MB | **0.0% / 0.0%** | **100% / 100%** |
-| `Corpus-1M (UTF-8)` | 2.97 MB | 334 | `utf-8` (0.9845) | `volume_partitioned` | 5 | 9.087 s / 9.632 s | 37.46 MB | 4.194 MB | **0.0% / 0.0%** | **100% / 100%** |
-| `Corpus-2M (UTF-8)` | 5.95 MB | 667 | `utf-8` (0.9855) | `volume_partitioned` | 5 | 22.436 s / 25.597 s | 40.58 MB | 9.064 MB | **0.0% / 0.0%** | **100% / 100%** |
-| `Corpus-2M (GB18030)` | 3.97 MB | 667 | `gb18030` (0.9804) | `volume_partitioned` | 5 | 20.629 s / 24.277 s | 40.47 MB | 9.063 MB | **0.0% / 0.0%** | **100% / 100%** |
-| `Corpus-Stress-10K` | 6.44 MB | 10,000 | `utf-8` (0.9848) | `bucket_partitioned` | 3 | 107.602 s / 110.451 s | 116.65 MB | 119.351 MB | **0.0% / 0.0%** | **100% / 100%** |
-
-> *Uninstrumented 500K spot-check (without `tracemalloc` allocation hooks): **`1.807 s`**.*
+[Full results](engineering/benchmark-results.md) · [Raw rounds and ground truth](engineering/benchmarks/2026-12-20-v2.json) · [Reproduction steps](engineering/benchmark-methodology.md)
 
 ---
 
@@ -87,8 +97,6 @@ Measured via isolated cold-start subprocesses (`python -m tests.performance.benc
 
 ---
 
-## Clean-Room Decoupling & License
+## License
 
-`aj-novel-importer` is built 100% from scratch under the **[MIT License](LICENSE)**. It contains **no LLM calls, no database lock-in, and zero third-party prompt/template files**. Downstream novel workflows (such as `aj-novel-skill`) remain physically separate; users may optionally mount local templates at runtime via `--template-dir`.
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
+[MIT](LICENSE). External templates are optional and supplied by the user. [Changelog](CHANGELOG.md)

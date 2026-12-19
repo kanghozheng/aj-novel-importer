@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="326" viewBox="0 0 960 326" role="img" aria-labelledby="t d">
+<title id="t">Synthetic imports on Windows</title><desc id="d">Mean seconds and maximum process memory by corpus, excluding warmups. The last group exports 10,000 chapters.</desc>
+<rect width="960" height="326" rx="14" fill="#101e30"/>
+<g font-family="Segoe UI, Arial, sans-serif" font-size="17" fill="#f1f5f9">
+<text x="24" y="36" font-weight="bold">Synthetic corpus</text>
+<text x="286" y="36" font-weight="bold">Mean time  /  s</text>
+<text x="633" y="36" font-weight="bold">Peak RSS  /  MiB</text>
+<text x="24" y="80">500K (UTF-8)</text>
+<rect x="286" y="67" width="213" height="14" rx="3" fill="#293b54"/><rect x="286" y="67" width="7.96" height="14" rx="3" fill="#50d5b7"/><text x="575" y="80" text-anchor="end">4.67</text>
+<rect x="633" y="67" width="213" height="14" rx="3" fill="#293b54"/><rect x="633" y="67" width="32.31" height="14" rx="3" fill="#8ebcff"/><text x="922" y="80" text-anchor="end">39.45</text>
+<text x="24" y="126">1M (UTF-8)</text>
+<rect x="286" y="113" width="213" height="14" rx="3" fill="#293b54"/><rect x="286" y="113" width="15.26" height="14" rx="3" fill="#50d5b7"/><text x="575" y="126" text-anchor="end">8.95</text>
+<rect x="633" y="113" width="213" height="14" rx="3" fill="#293b54"/><rect x="633" y="113" width="35.53" height="14" rx="3" fill="#8ebcff"/><text x="922" y="126" text-anchor="end">43.38</text>
+<text x="24" y="172">2M (UTF-8)</text>
+<rect x="286" y="159" width="213" height="14" rx="3" fill="#293b54"/><rect x="286" y="159" width="31.99" height="14" rx="3" fill="#50d5b7"/><text x="575" y="172" text-anchor="end">18.77</text>
+<rect x="633" y="159" width="213" height="14" rx="3" fill="#293b54"/><rect x="633" y="159" width="43.85" height="14" rx="3" fill="#8ebcff"/><text x="922" y="172" text-anchor="end">53.52</text>
+<text x="24" y="218">2M (GB18030)</text>
+<rect x="286" y="205" width="213" height="14" rx="3" fill="#293b54"/><rect x="286" y="205" width="34.49" height="14" rx="3" fill="#50d5b7"/><text x="575" y="218" text-anchor="end">20.24</text>
+<rect x="633" y="205" width="213" height="14" rx="3" fill="#293b54"/><rect x="633" y="205" width="44.15" height="14" rx="3" fill="#8ebcff"/><text x="922" y="218" text-anchor="end">53.89</text>
+<text x="24" y="264">Stress-10K</text>
+<rect x="286" y="251" width="213" height="14" rx="3" fill="#293b54"/><rect x="286" y="251" width="205.81" height="14" rx="3" fill="#50d5b7"/><text x="575" y="264" text-anchor="end">120.78</text>
+<rect x="633" y="251" width="213" height="14" rx="3" fill="#293b54"/><rect x="633" y="251" width="206.89" height="14" rx="3" fill="#8ebcff"/><text x="922" y="264" text-anchor="end">252.54</text>
+<text x="24" y="305" fill="#b3c3d8" font-size="15">Windows  /  Python 3.11.7  /  tracemalloc on     •     5 runs per encoding and size, 3 for Stress-10K     •     Warmups excluded</text></g></svg>
