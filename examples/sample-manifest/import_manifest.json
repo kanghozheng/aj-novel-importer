@@ -1,0 +1,260 @@
+{
+  "schema_version": "1.0.0",
+  "tool_version": "1.0.0",
+  "import_id": "imp_67685be9ece3",
+  "generated_at_utc": "2026-12-19T13:18:48.282640Z",
+  "config_fingerprint": "1c6cd9599ed345087fa8f3d599b80863d8673cf447c356fb1285b78aa353996f",
+  "project_metadata": {
+    "project_name": "sample-novel-project",
+    "profile": "aj-novel",
+    "chapter_ext": "md",
+    "immutable_evidence_dirs": [
+      "正文",
+      "project_materials"
+    ],
+    "derived_workspace_dirs": [
+      "待确认",
+      "审读"
+    ],
+    "external_template_applied": false
+  },
+  "outline_status": {
+    "status": "complete",
+    "volume_coverage": [],
+    "handover_mode": "align_audit",
+    "strict_history_plan_separation": true
+  },
+  "source_metadata": {
+    "original_filename": "sample_novel.txt",
+    "byte_size": 1080,
+    "source_sha256": "c07c1b5c7152ed62045a66620025139e36fac802c73f5af53eb44c258a6edb2c",
+    "detected_bom": null,
+    "selected_encoding": "utf-8",
+    "encoding_source": "auto_high_confidence",
+    "encoding_confidence": 0.9897,
+    "encoding_candidates": [
+      {
+        "encoding": "utf-8",
+        "confidence": 0.9897,
+        "strict_decode_passed": true,
+        "common_cjk_ratio": 0.9853,
+        "replacement_char_ratio": 0.0
+      },
+      {
+        "encoding": "gb18030",
+        "confidence": 0.0,
+        "strict_decode_passed": false,
+        "common_cjk_ratio": 0.0,
+        "replacement_char_ratio": 0.0
+      }
+    ],
+    "line_endings": {
+      "crlf": 0,
+      "lf": 22,
+      "cr": 0
+    }
+  },
+  "capacity_report": {
+    "total_source_bytes": 1080,
+    "total_project_bytes": 1510,
+    "total_raw_chars": 378,
+    "total_non_ws_chars": 364,
+    "total_cjk_chars": 299,
+    "total_chapters": 5,
+    "storage_layout": "volume_partitioned",
+    "capacity_tier": "normal",
+    "triggered_thresholds": [],
+    "peak_rss_mb": null,
+    "peak_tracemalloc_mb": null
+  },
+  "integrity_report": {
+    "byte_coverage_complete": true,
+    "total_accounted_bytes": 1080,
+    "unassigned_gap_bytes": 0,
+    "front_matter_bytes": 181,
+    "volume_header_bytes": 48,
+    "chapter_body_bytes": 851,
+    "source_non_ws_sha256": "00c85560d8625a241f330d2ae6667a81130a4f5c5718f363c2780e277de561ab",
+    "exported_non_ws_sha256": "00c85560d8625a241f330d2ae6667a81130a4f5c5718f363c2780e277de561ab",
+    "content_conservation_verified": true
+  },
+  "diagnostics": [],
+  "low_confidence_candidates": [
+    {
+      "line_no": 8,
+      "byte_start": 331,
+      "raw_line_preview": "“第一章讲的是十年前那场大雪，”守城老卒摩挲着腰间断刀，低声开口道。",
+      "confidence": 0.0,
+      "rejection_reasons": [
+        "WRAPPED_IN_QUOTES",
+        "NARRATIVE_CONTINUATION_WITHOUT_SEPARATOR",
+        "SENTENCE_PUNCTUATION_IN_HEADING"
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "chapter_id": "ch_0000_front_matter",
+      "seq_index": 0,
+      "section_kind": "front_matter",
+      "volume_index": null,
+      "raw_volume_label": null,
+      "raw_chapter_no": null,
+      "parsed_chapter_num": null,
+      "raw_title": "front_matter",
+      "clean_title": "front_matter",
+      "rel_path": "正文/0000_front_matter.md",
+      "line_start": 1,
+      "line_end": 3,
+      "byte_start": 0,
+      "byte_end": 181,
+      "raw_char_count": 79,
+      "cjk_char_count": 46,
+      "raw_slice_sha256": "165fd2ecf4bd79e7804379317dba362ee9eb58f0cd10ca3eaa8336909a531188",
+      "chapter_sha256": "165fd2ecf4bd79e7804379317dba362ee9eb58f0cd10ca3eaa8336909a531188",
+      "normalized_sha256": "3e3c61e0baf776c72b41923b9426724585d2aaea8b0d443ce73596b87ea34066",
+      "heading_confidence": 1.0,
+      "applied_correction_ids": []
+    },
+    {
+      "chapter_id": "ch_0001",
+      "seq_index": 1,
+      "section_kind": "chapter",
+      "volume_index": 1,
+      "raw_volume_label": "第一卷 朔风初起",
+      "raw_chapter_no": "第一章",
+      "parsed_chapter_num": 1,
+      "raw_title": "第一章 霜落关城",
+      "clean_title": "霜落关城",
+      "rel_path": "正文/vol_001_第一卷_朔风初起/0001_第一章_霜落关城.md",
+      "line_start": 6,
+      "line_end": 10,
+      "byte_start": 205,
+      "byte_end": 508,
+      "raw_char_count": 105,
+      "cjk_char_count": 89,
+      "raw_slice_sha256": "1c3bd2a3fb7fe8b5cde6f8104426466c5922bf450d154888166cbbb8f99a3fd0",
+      "chapter_sha256": "1c3bd2a3fb7fe8b5cde6f8104426466c5922bf450d154888166cbbb8f99a3fd0",
+      "normalized_sha256": "b42fcc66965de728c1a03788dcda282e9634ae7c2f61fc9d31b3f924dc96bb0c",
+      "heading_confidence": 0.99,
+      "applied_correction_ids": []
+    },
+    {
+      "chapter_id": "ch_0002",
+      "seq_index": 2,
+      "section_kind": "chapter",
+      "volume_index": 1,
+      "raw_volume_label": "第一卷 朔风初起",
+      "raw_chapter_no": "第二章",
+      "parsed_chapter_num": 2,
+      "raw_title": "第二章 孤驿灯火",
+      "clean_title": "孤驿灯火",
+      "rel_path": "正文/vol_001_第一卷_朔风初起/0002_第二章_孤驿灯火.md",
+      "line_start": 11,
+      "line_end": 14,
+      "byte_start": 508,
+      "byte_end": 687,
+      "raw_char_count": 63,
+      "cjk_char_count": 54,
+      "raw_slice_sha256": "a55d873fe598a814c7f1d5e2aa35fa7cb9768808f1cc86df3afcdc124c01f6cb",
+      "chapter_sha256": "a55d873fe598a814c7f1d5e2aa35fa7cb9768808f1cc86df3afcdc124c01f6cb",
+      "normalized_sha256": "a4552ed6e98abb1aeb2d83fed7364d4fd6d2dcd12311d2724de7451cd3486b2a",
+      "heading_confidence": 1.0,
+      "applied_correction_ids": []
+    },
+    {
+      "chapter_id": "ch_0003",
+      "seq_index": 3,
+      "section_kind": "chapter",
+      "volume_index": 2,
+      "raw_volume_label": "第二卷 沧浪问道",
+      "raw_chapter_no": "第一章",
+      "parsed_chapter_num": 1,
+      "raw_title": "第一章 舟渡寒江",
+      "clean_title": "舟渡寒江",
+      "rel_path": "正文/vol_002_第二卷_沧浪问道/0003_第一章_舟渡寒江.md",
+      "line_start": 17,
+      "line_end": 20,
+      "byte_start": 711,
+      "byte_end": 951,
+      "raw_char_count": 86,
+      "cjk_char_count": 71,
+      "raw_slice_sha256": "dcd46cd79cb12b5915856ce63a38950becb288b9b2e07ea5f8d9ff6afe77a17a",
+      "chapter_sha256": "dcd46cd79cb12b5915856ce63a38950becb288b9b2e07ea5f8d9ff6afe77a17a",
+      "normalized_sha256": "5c7f00b0a5afdd49b30e0d1b5e5fe7efb376cf215e025456a326333df4433c02",
+      "heading_confidence": 0.99,
+      "applied_correction_ids": []
+    },
+    {
+      "chapter_id": "ch_0004",
+      "seq_index": 4,
+      "section_kind": "special",
+      "volume_index": 2,
+      "raw_volume_label": "第二卷 沧浪问道",
+      "raw_chapter_no": "番外",
+      "parsed_chapter_num": null,
+      "raw_title": "番外 十年旧约",
+      "clean_title": "十年旧约",
+      "rel_path": "正文/vol_002_第二卷_沧浪问道/0004_番外_十年旧约.md",
+      "line_start": 21,
+      "line_end": 22,
+      "byte_start": 951,
+      "byte_end": 1080,
+      "raw_char_count": 45,
+      "cjk_char_count": 39,
+      "raw_slice_sha256": "ab1a8c45e664b88443953ff8da1bc6ed26732a39825d798646b099a7ff634344",
+      "chapter_sha256": "ab1a8c45e664b88443953ff8da1bc6ed26732a39825d798646b099a7ff634344",
+      "normalized_sha256": "8dab2b1e7bffab4b0479ce804c56449a2f06fd67f85aff513311a6f57dc3aa21",
+      "heading_confidence": 0.9,
+      "applied_correction_ids": []
+    }
+  ],
+  "materials": [
+    {
+      "material_id": "mat_0001",
+      "material_type": "outline",
+      "inferred_type_hint": "outline",
+      "user_confirmed_type": true,
+      "original_filename": "outline.md",
+      "rel_path": "project_materials/mat_0001_outline.md",
+      "source_sha256": "307d2285556d4091fba8634605f4f3c8343847060c49f0355b654645df058b01",
+      "file_size": 271,
+      "detected_encoding": "utf-8",
+      "import_status": "imported",
+      "duplicate_of_material_id": null
+    },
+    {
+      "material_id": "mat_0002",
+      "material_type": "worldbuilding",
+      "inferred_type_hint": "worldbuilding",
+      "user_confirmed_type": true,
+      "original_filename": "worldbuilding.yaml",
+      "rel_path": "project_materials/mat_0002_worldbuilding.yaml",
+      "source_sha256": "0fe0dda6c8f090b9af00bf643c219faf290afe23d2febee8b196114b5a403aae",
+      "file_size": 159,
+      "detected_encoding": "utf-8",
+      "import_status": "imported",
+      "duplicate_of_material_id": null
+    }
+  ],
+  "batch_plans": [
+    {
+      "batch_id": "batch_0001",
+      "target_batch_chars": 30000,
+      "seq_start": 0,
+      "seq_end": 4,
+      "chapter_ids": [
+        "ch_0000_front_matter",
+        "ch_0001",
+        "ch_0002",
+        "ch_0003",
+        "ch_0004"
+      ],
+      "chapter_count": 5,
+      "total_raw_chars": 378,
+      "total_cjk_chars": 299,
+      "is_oversized_single_chapter": false,
+      "batch_fingerprint": "84aeb684f2143b6b9aa12ff305e4813b72163179b0ca23c30c6865fcff2e5b0c"
+    }
+  ]
+}

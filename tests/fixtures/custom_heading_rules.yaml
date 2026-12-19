@@ -1,0 +1,6 @@
+include_default_rules: true
+rules:
+  - name: custom_bracket_chapter
+    kind: chapter
+    pattern: '^\s*(【第[一二三四五六七八九十\d]+幕】)\s*(.*)$'
+    base_score: 0.90

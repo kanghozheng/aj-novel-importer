@@ -1,0 +1,12 @@
+# Key Engineering Trade-offs
+
+| Dimension | Chosen Approach (1.0) | Alternative Rejected | Engineering Rationale |
+| :--- | :--- | :--- | :--- |
+| **Core Dependency Surface** | Pure Python stdlib in `core/` and `analysis/`; Pydantic v2 strictly at `contracts/` boundary | Pydantic models per line inside streaming loop | Eliminates million-object validation/GC overhead and allows the streaming/splitting engine to be embedded with zero third-party deps. |
+| **CLI Framework** | `typer-slim` confined solely to `cli.py` with `standalone_mode=False` | Pure `argparse` boilerplate | 20+ shared strong-typed flags across 3 subcommands benefit from `Annotated` single-source-of-truth definitions while preserving exact exit-code control. |
+| **Scan Topology** | Two-pass binary streaming (`64 KiB` chunks) | Single-pass eager split OR full `read_text()` load | Single-pass cannot inspect global IQR lengths or demote leading TOC blocks; full load multiplies peak RAM 8–15×. Two-pass adds one cheap OS-cached sequential read for flat `O(chapter)` memory. |
+| **Persistence Model** | Immutable filesystem directories + `import_manifest.json` | Embedded `SQLite` / `DuckDB` in 1.0 | Plain-text files are immediately readable by Markdown writing tools, Git diffs, and human authors. DB indexing is better suited as an optional 1.1+ multi-book read replica. |
+| **Encoding Error Policy** | Strict decoding + ambiguity blocking (Exit Code `3`) | `errors="replace"` or `errors="ignore"` | Silently dropping/replacing corrupt bytes permanently poisons evidence integrity. Explicit blocking forces conscious human verification once. |
+| **Normalization Scope** | Unicode `NFC` + LF + trailing horizontal whitespace strip | Aggressive `NFKC` folding | `NFKC` collapses fullwidth Chinese punctuation (`，。！？`) and digits into ASCII, altering original prose semantics. |
+| **Incremental Matching** | 4-tier funnel (Tier 1A full hash + Tier 1B renumber-invariant hash + anchor/3-gram + `ambiguous` isolation) | Position-based diffing or force-picking best match | Prevents renumbering avalanches after mid-book insertions while protecting downstream notes against ambiguous splits/merges. |
+| **License & Templates** | 100% Clean-Room MIT + optional runtime `--template-dir` | Bundling downstream `CC BY-NC 4.0` prompts | Keeps this repository commercially friendly, legally clean, and universally reusable across non-novel ETL pipelines. |

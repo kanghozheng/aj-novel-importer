@@ -1,0 +1,13 @@
+# Declarative manual CorrectionConfig example (YAML)
+# Replace target_source_sha256 with the actual source_sha256 reported by `aj-novel-import preview`.
+schema_version: "1.0.0"
+target_source_sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+force_headings: []
+exclude_headings:
+  - rule_id: example_exclude_dialogue
+    line_no: 8
+    expected_line_snippet: "第一章讲的是十年前那场大雪"
+    reason: "Dialogue mention inside Chapter 1 prose"
+merge_chapters: []
+split_chapters: []
+metadata_overrides: []

@@ -1,0 +1,5 @@
+world_name: 北辰九州
+notes: 仅用于示例展示的 YAML 设定文件，独立归档于 project_materials/。
+factions:
+  - 北境关城
+  - 江南书院
