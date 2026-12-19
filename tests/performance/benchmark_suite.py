@@ -21,6 +21,8 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -129,7 +131,7 @@ def _make_paragraph(rng: random.Random, approx_chars: int) -> str:
 
 def generate_synthetic_corpus(spec: CorpusSpec, out_dir: Path) -> tuple[Path, Path]:
     """Generate a deterministic corpus file and matching ``ground_truth.json``."""
-    rng = random.Random(BENCHMARK_SEED + hash(spec.name) % 1000)
+    rng = random.Random(BENCHMARK_SEED)
     out_dir.mkdir(parents=True, exist_ok=True)
     safe_name = (
         spec.name.lower().replace(" ", "_").replace("(", "").replace(")", "").replace("-", "_")
@@ -140,13 +142,6 @@ def generate_synthetic_corpus(spec: CorpusSpec, out_dir: Path) -> tuple[Path, Pa
     chars_per_chap = max(120, spec.target_cjk_chars // spec.chapter_count)
     fullwidth_digits = str.maketrans("0123456789", "０１２３４５６７８９")
 
-    lines: list[str] = [
-        "《基准测试合成长篇》\n",
-        "本文件由确定性种子自动生成，仅用于性能压测。\n\n",
-    ]
-    line_no = 4  # 1-based cursor matching appended newlines (approx rebuilt accurately below)
-
-    # Track exact lines via single list of line strings (no embedded '\n')
     raw_lines: list[str] = [
         "《基准测试合成长篇》",
         "本文件由确定性种子自动生成，仅用于性能压测。",
@@ -199,8 +194,6 @@ def generate_synthetic_corpus(spec: CorpusSpec, out_dir: Path) -> tuple[Path, Pa
             raw_lines.append(_make_paragraph(rng, chars_per_chap - para_size * 2))
             raw_lines.append("")
 
-    _ = lines
-    _ = line_no
     full_text = "\n".join(raw_lines) + "\n"
     encoded = full_text.encode(spec.encoding)
     novel_path.write_bytes(encoded)
@@ -210,6 +203,8 @@ def generate_synthetic_corpus(spec: CorpusSpec, out_dir: Path) -> tuple[Path, Pa
         "seed": BENCHMARK_SEED,
         "encoding": spec.encoding,
         "byte_size": len(encoded),
+        "sha256": hashlib.sha256(encoded).hexdigest(),
+        "text_sha256": hashlib.sha256(full_text.encode("utf-8")).hexdigest(),
         "total_lines": len(raw_lines),
         "expected_volume_count": len(volume_lines),
         "expected_chapter_count": len(true_chapter_lines),
@@ -218,7 +213,7 @@ def generate_synthetic_corpus(spec: CorpusSpec, out_dir: Path) -> tuple[Path, Pa
         "toc_entries": spec.toc_entries if spec.include_toc else 0,
         "expected_layout": spec.expected_layout,
     }
-    gt_path.write_text(json.dumps(gt_payload, indent=2), encoding="utf-8")
+    gt_path.write_text(json.dumps(gt_payload, indent=2), encoding="utf-8", newline="\n")
     return (novel_path, gt_path)
 
 
@@ -231,6 +226,7 @@ def _run_single_cold_subprocess(
     """Execute one isolated cold-start import + tracemalloc + accuracy check."""
     worker_code = """
 import json, pathlib, sys, time, tracemalloc
+from aj_novel_importer.analysis.capacity import sample_memory_usage_mb
 from aj_novel_importer.config import ImportConfig
 from aj_novel_importer.services import import_project
 
@@ -241,16 +237,17 @@ encoding_arg = sys.argv[4]
 
 gt = json.loads(gt_file.read_text(encoding="utf-8"))
 tracemalloc.start()
-t0 = time.perf_counter()
+t0 = time.perf_counter_ns()
 res = import_project(ImportConfig(
     source_path=src,
     output_dir=out_dir,
     profile="aj-novel",
     encoding=encoding_arg,
 ))
-elapsed = time.perf_counter() - t0
+elapsed = time.perf_counter_ns() - t0
 _, peak_traced_bytes = tracemalloc.get_traced_memory()
 tracemalloc.stop()
+peak_rss, _ = sample_memory_usage_mb()
 
 mf = res.manifest
 pred_lines = {c.line_start for c in mf.chapters if c.section_kind != "front_matter"}
@@ -265,8 +262,12 @@ conservation_ok = bool(
 )
 
 print(json.dumps({
-    "elapsed_s": round(elapsed, 4),
-    "peak_rss_mb": mf.capacity_report.peak_rss_mb,
+    "elapsed_ns": elapsed,
+    "elapsed_s": elapsed / 1e9,
+    "peak_tracemalloc_bytes": peak_traced_bytes,
+    "false_lines": sorted(pred_lines - true_lines),
+    "missed_lines": sorted(true_lines - pred_lines),
+    "peak_rss_mb": peak_rss,
     "peak_tracemalloc_mb": round(peak_traced_bytes / (1024 * 1024), 3),
     "total_cjk_chars": mf.capacity_report.total_cjk_chars,
     "total_raw_chars": mf.capacity_report.total_raw_chars,
@@ -299,12 +300,11 @@ print(json.dumps({
     return json.loads(proc.stdout.strip().splitlines()[-1])  # type: ignore[no-any-return]
 
 
-def _verify_rollback_recovery_rate() -> float:
+def verify_rollback() -> dict[str, bool]:
     """Run fault-injection rollback check inside a clean temp directory."""
     from aj_novel_importer.services import StagingTransaction
 
-    passed = 0
-    total = 2
+    ok1 = ok2 = False
     with tempfile.TemporaryDirectory() as td:
         target = Path(td) / "rollback_target"
         target.mkdir()
@@ -318,11 +318,9 @@ def _verify_rollback_recovery_rate() -> float:
                 raise OSError("injected staging failure")
         except OSError:
             ok1 = (
-                not list(Path(td).glob(".aj_staging_*"))
+                not list(Path(td).glob(".aj_*"))
                 and hashlib.sha256((target / "keep.txt").read_bytes()).hexdigest() == orig_sha
             )
-            if ok1:
-                passed += 1
 
         # Case 2: commit rename failure after backup step
         calls = 0
@@ -346,14 +344,11 @@ def _verify_rollback_recovery_rate() -> float:
                 tx.commit()
         except PermissionError:
             ok2 = (
-                not list(Path(td).glob(".aj_staging_*"))
-                and not list(Path(td).glob(".aj_backup_*"))
+                not list(Path(td).glob(".aj_*"))
                 and hashlib.sha256((target / "keep.txt").read_bytes()).hexdigest() == orig_sha
             )
-            if ok2:
-                passed += 1
 
-    return round(100.0 * passed / total, 1)
+    return {"staging_os_error": ok1, "commit_permission_error": ok2}
 
 
 def _percentile(sorted_vals: list[float], pct: float) -> float:
@@ -402,7 +397,54 @@ def collect_environment_info() -> dict[str, Any]:
         "cpu_count_logical": os.cpu_count(),
         "ram_gb": ram_gb,
         "seed": BENCHMARK_SEED,
-        "temp_dir_kind": "system_temp_local_drive",
+        "temp_dir_kind": "system_temp",
+        "packages": {k: version(k) for k in ("pydantic", "pydantic-core", "PyYAML", "typer-slim")},
+        "source_sha256": source_digest(),
+        "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    }
+
+
+def source_digest() -> str:
+    root = Path(__file__).resolve().parents[2] / "src"
+    digest = hashlib.sha256()
+    for path in sorted(root.rglob("*.py"), key=lambda f: f.relative_to(root).as_posix()):
+        digest.update(path.relative_to(root).as_posix().encode() + bytes(1))
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def summarize(samples: list[dict[str, Any]], expected: int) -> dict[str, Any]:
+    """Pool counts across measured rounds; no rounding before aggregation."""
+    runs = [s for s in samples if s["phase"] == "measured"]
+    if not runs or expected <= 0:
+        raise ValueError("Need measured rounds and positive ground truth")
+    times = sorted(s["elapsed_ns"] / 1e9 for s in runs)
+    rss = [s["peak_rss_mb"] for s in runs if s["peak_rss_mb"] is not None]
+    predicted = sum(s["detected_formal_chapters"] for s in runs)
+    fp = sum(s["false_splits"] for s in runs)
+    fn = sum(s["missed_splits"] for s in runs)
+    actual = expected * len(runs)
+    if any(
+        s["detected_formal_chapters"] - s["false_splits"] != expected - s["missed_splits"]
+        for s in runs
+    ):
+        raise ValueError("Inconsistent boundary counts")
+    return {
+        "runs_measured": len(runs),
+        "elapsed_mean_s": statistics.mean(times),
+        "elapsed_p50_s": _percentile(times, 50),
+        "elapsed_p95_s": _percentile(times, 95),
+        "elapsed_stddev_s": statistics.stdev(times) if len(times) > 1 else None,
+        "peak_rss_max_mb": max(rss) if rss else None,
+        "rss_samples": len(rss),
+        "peak_tracemalloc_max_mb": max(s["peak_tracemalloc_bytes"] for s in runs) / 2**20,
+        "predicted_total": predicted,
+        "expected_total": actual,
+        "false_splits": fp,
+        "missed_splits": fn,
+        "false_discovery_pct": 100 * fp / predicted if predicted else None,
+        "missed_split_pct": 100 * fn / actual,
+        "conservation_passes": sum(s["conservation_ok"] for s in runs),
     }
 
 
@@ -411,90 +453,53 @@ def run_benchmark_suite(
     *,
     output_json: Path | None = None,
 ) -> dict[str, Any]:
-    """Execute all configured benchmark corpora and return structured results."""
-    env = collect_environment_info()
-    rollback_rate = _verify_rollback_recovery_rate()
-    results: list[dict[str, Any]] = []
-
-    with tempfile.TemporaryDirectory(prefix="aj_bench_") as work_str:
-        work_root = Path(work_str)
-        corpora_dir = work_root / "corpora"
-
-        for spec in specs:
-            novel_path, gt_path = generate_synthetic_corpus(spec, corpora_dir)
-            gt = json.loads(gt_path.read_text(encoding="utf-8"))
-            print(
-                f"[BENCH] {spec.name}: size={gt['byte_size'] / (1024 * 1024):.2f} MB, "
-                f"chapters={gt['expected_chapter_count']}, warmup={spec.warmup}, runs={spec.runs}",
-                flush=True,
-            )
-
-            # Warmup (discarded from timing statistics)
-            for w in range(spec.warmup):
-                _run_single_cold_subprocess(
-                    novel_path, gt_path, work_root / f"warm_{w}_{novel_path.stem}", "auto"
-                )
-
-            samples: list[dict[str, Any]] = []
-            for r in range(spec.runs):
-                run_out = work_root / f"run_{r}_{novel_path.stem}"
-                sample = _run_single_cold_subprocess(novel_path, gt_path, run_out, "auto")
-                samples.append(sample)
-                print(
-                    f"  run {r + 1}/{spec.runs}: {sample['elapsed_s']:.3f}s | "
-                    f"RSS={sample['peak_rss_mb']} MB | "
-                    f"traced={sample['peak_tracemalloc_mb']} MB | "
-                    f"ok={sample['conservation_ok']}",
-                    flush=True,
-                )
-
-            times = sorted(float(s["elapsed_s"]) for s in samples)
-            rss_vals = [float(s["peak_rss_mb"]) for s in samples if s["peak_rss_mb"] is not None]
-            traced_vals = [float(s["peak_tracemalloc_mb"]) for s in samples]
-            last = samples[-1]
-            expected_ch = int(gt["expected_chapter_count"])
-            neg_injected = len(gt["injected_false_positive_lines"]) + int(gt["toc_entries"])
-            false_split_rate = round(100.0 * int(last["false_splits"]) / max(1, neg_injected), 4)
-            missed_split_rate = round(100.0 * int(last["missed_splits"]) / max(1, expected_ch), 4)
-            conservation_rate = round(
-                100.0 * sum(1 for s in samples if s["conservation_ok"]) / len(samples), 1
-            )
-
-            row = {
-                "name": spec.name,
-                "spec": asdict(spec),
-                "byte_size_mb": round(int(gt["byte_size"]) / (1024 * 1024), 2),
-                "total_cjk_chars": last["total_cjk_chars"],
-                "total_raw_chars": last["total_raw_chars"],
-                "expected_chapters": expected_ch,
-                "detected_formal_chapters": last["detected_formal_chapters"],
-                "selected_encoding": last["selected_encoding"],
-                "encoding_confidence": last["encoding_confidence"],
-                "storage_layout": last["storage_layout"],
-                "runs_measured": spec.runs,
-                "warmup_runs": spec.warmup,
-                "elapsed_mean_s": round(statistics.mean(times), 3),
-                "elapsed_p50_s": round(_percentile(times, 50.0), 3),
-                "elapsed_p95_s": round(_percentile(times, 95.0), 3),
-                "elapsed_stddev_s": round(statistics.stdev(times), 3) if len(times) > 1 else 0.0,
-                "peak_rss_mean_mb": round(statistics.mean(rss_vals), 2) if rss_vals else None,
-                "peak_rss_max_mb": round(max(rss_vals), 2) if rss_vals else None,
-                "peak_tracemalloc_mean_mb": round(statistics.mean(traced_vals), 3),
-                "peak_tracemalloc_max_mb": round(max(traced_vals), 3),
-                "false_splits": last["false_splits"],
-                "missed_splits": last["missed_splits"],
-                "false_split_rate_pct": false_split_rate,
-                "missed_split_rate_pct": missed_split_rate,
-                "low_confidence_candidates": last["low_confidence_candidates"],
-                "conservation_pass_rate_pct": conservation_rate,
-                "rollback_recovery_rate_pct": rollback_rate,
-            }
-            results.append(row)
-
-    payload = {"environment": env, "results": results}
+    """Keep warmups and checkpoint each completed round to a new JSON file."""
     if output_json is not None:
         output_json.parent.mkdir(parents=True, exist_ok=True)
-        output_json.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", "utf-8")
+        output_json.touch(exist_ok=False)
+    results: list[dict[str, Any]] = []
+    payload = {
+        "schema": 2,
+        "started_utc": datetime.now(UTC).isoformat(),
+        "environment": collect_environment_info(),
+        "rollback": verify_rollback(),
+        "results": results,
+    }
+
+    def checkpoint() -> None:
+        if output_json is not None:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=output_json.parent, delete=False
+            ) as f:
+                json.dump(payload, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            Path(f.name).replace(output_json)
+
+    checkpoint()
+    with tempfile.TemporaryDirectory(prefix="aj_bench_") as td:
+        work = Path(td)
+        for spec in specs:
+            src, truth = generate_synthetic_corpus(spec, work / "corpora")
+            gt = json.loads(truth.read_text(encoding="utf-8"))
+            samples: list[dict[str, Any]] = []
+            row: dict[str, Any] = {
+                "name": spec.name,
+                "spec": asdict(spec),
+                "ground_truth": gt,
+                "samples": samples,
+            }
+            results.append(row)
+            for idx in range(spec.warmup + spec.runs):
+                phase = "warmup" if idx < spec.warmup else "measured"
+                sample = _run_single_cold_subprocess(src, truth, work / f"{src.stem}_{idx}", "auto")
+                sample.update(phase=phase, index=idx, finished_utc=datetime.now(UTC).isoformat())
+                samples.append(sample)
+                checkpoint()
+                print(f"{spec.name} {phase} #{idx}: {sample['elapsed_s']:.3f}s", flush=True)
+            row["summary"] = summarize(samples, gt["expected_chapter_count"])
+            checkpoint()
+    payload["finished_utc"] = datetime.now(UTC).isoformat()
+    checkpoint()
     return payload
 
 
@@ -515,7 +520,19 @@ def main() -> None:
     )
     if not selected:
         raise SystemExit(f"No corpus matched --only={args.only!r}")
-    run_benchmark_suite(selected, output_json=args.out_json)
+    payload = run_benchmark_suite(selected, output_json=args.out_json)
+    if args.out_json is None:
+        print(json.dumps(payload, ensure_ascii=False))
+    if not all(payload["rollback"].values()) or any(
+        not r["conservation_ok"]
+        or r["false_splits"]
+        or r["missed_splits"]
+        or r["storage_layout"] != row["spec"]["expected_layout"]
+        or r["selected_encoding"] != row["spec"]["encoding"]
+        for row in payload["results"]
+        for r in row["samples"]
+    ):
+        raise SystemExit("Benchmark validation failed; inspect raw samples.")
 
 
 if __name__ == "__main__":

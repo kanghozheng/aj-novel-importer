@@ -37,6 +37,13 @@ Chronological record of design revisions, real bugs caught during verification, 
 ## Milestone 2 — Stage 2C (Real Benchmarks, Docs/ADRs, Examples, CI & Release v1.0.0)
 - Bumped package version from `1.0.0a1` to `1.0.0`.
 - Implemented deterministic benchmark suite (`tests/performance/benchmark_suite.py`, `SEED = 20260101`) and CI smoke gate (`test_smoke_500k.py`).
-- Executed real cold-start subprocess benchmarks across `500K (UTF-8)`, `1M (UTF-8)`, `2M (UTF-8)`, `2M (GB18030)`, and `Stress-10K` (results recorded verbatim in `engineering/benchmark-results.md`).
+- Executed real cold-start subprocess benchmarks across `500K (UTF-8)`, `1M (UTF-8)`, `2M (UTF-8)`, `2M (GB18030)`, and `Stress-10K` (original summary archived in [legacy-summary.md](benchmarks/legacy-summary.md)).
 - Generated `examples/sample-manifest/import_manifest.json` directly by invoking the real `aj-novel-import` CLI.
 - Added GitHub Actions cross-platform matrix CI (`.github/workflows/ci.yml`), 4 ADRs, `docs/`, `engineering/`, `CHANGELOG.md`, and `README.md`.
+
+## Benchmark protocol 2 · 2026-12-20
+
+- A fixed integer seed had been mixed with Python's process-randomized string hash. The generator now uses the seed directly. Regression tests compare two interpreter hash seeds. Both 2M files encode identical text.
+- Earlier summaries used the final round for split counts and replicated two shared fault checks across corpora. Schema 2 aggregates all measured rounds and reports rollback separately. A test injects errors before a perfect last round.
+- The old manifest sampled RSS before report serialization and final verification. The worker now samples the process high-water mark after import. The 10K result includes the later stages, so historical RSS is not a like-for-like baseline.
+- [Raw checkpoint](benchmarks/2026-12-20-v2.json) and [reproduction instructions](benchmark-methodology.md) cover five warmups, 23 measured imports, two fault checks and independent reconstruction of the synthetic inputs.
