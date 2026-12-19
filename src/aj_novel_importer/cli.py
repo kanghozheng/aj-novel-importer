@@ -34,6 +34,7 @@ from aj_novel_importer.services import (
     import_project,
     preview_project,
 )
+from aj_novel_importer.services.input_protection import check_input_overlap
 
 
 class ProfileOption(StrEnum):
@@ -242,6 +243,7 @@ def preview_cmd(
 
     res = preview_project(cfg)
     if report_out is not None:
+        check_input_overlap(cfg, report_out, directory=False)
         report_out.parent.mkdir(parents=True, exist_ok=True)
         report_out.write_text(res.manifest.model_dump_json(indent=2) + "\n", encoding="utf-8")
 

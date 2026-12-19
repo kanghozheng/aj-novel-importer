@@ -76,6 +76,7 @@ from aj_novel_importer.services.corrections import (
     load_correction_config,
     wrap_unmodified_segments,
 )
+from aj_novel_importer.services.input_protection import check_input_overlap
 from aj_novel_importer.services.recovery import (
     StagingTransaction,
     check_target_writable,
@@ -767,6 +768,7 @@ def import_project(config: ImportConfig) -> ImportExecutionResult:
     if config.output_dir is None:
         raise UsageOrConfigError("--output directory is required for 'import'.")
 
+    check_input_overlap(config, config.output_dir, directory=True)
     target_dir = config.output_dir.resolve()
     check_target_writable(target_dir, force=config.force)
     adapter = get_project_adapter(config.profile)
