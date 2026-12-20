@@ -31,3 +31,10 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local handover and test data
+/AGENTS.md
+/HANDOFF*.md
+.venv/
+.*.aj-write*/
+.aj_recovery_*.resolved
