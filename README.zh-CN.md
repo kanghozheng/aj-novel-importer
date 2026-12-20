@@ -1,6 +1,6 @@
 # AJ 小说导入器
 
-[![CI](https://github.com/kanghozheng/aj-novel-importer/actions/workflows/ci.yml/badge.svg)](https://github.com/kanghozheng/aj-novel-importer/actions/workflows/ci.yml) · [English](README.md) · Python 3.11+ · [MIT](LICENSE)
+[English](README.en.md) · Python 3.11+ · [MIT](LICENSE)
 
 把中文长篇原稿按卷、章拆成独立文件，同时保留原文位置、作者资料和校验清单。导入过程在本机完成，无需大模型或数据库。
 
@@ -58,7 +58,7 @@ flowchart LR
 | 原文和输出路径重叠 | 写入前检查路径及文件别名，强制替换也不能绕过检查 | [原稿保护测试](tests/integration/test_input_protection.py) |
 | 中间插章后编号改变 | Python 服务用内容指纹、标题和字符三元组比对，保留歧义项 | [200 章增量测试](tests/integration/test_incremental.py) |
 
-## 合成语料实测
+## 合成语料实测（历史协议 2，非本次重跑）
 
 ![五组合成语料的平均耗时与进程峰值内存](docs/benchmark.svg)
 
@@ -83,3 +83,11 @@ python -m tests.performance.verify_benchmark engineering/benchmarks/2026-12-20-v
 ```
 
 [命令行参数](docs/cli-reference.md) · [架构说明](docs/architecture.md) · [工程记录](engineering/engineering-log.md) · [已知限制](engineering/known-limitations.md) · [版本记录](CHANGELOG.md)
+
+## 本地修订版的重导与恢复
+
+建议每次导入新目录，运行 `check` 后再按章比对。保留原始导入目录，另建创作区。导入器不推断人物、时间线、伏笔和剧情，也不合并作者的改稿。AJ 技能升级后先运行 `python scripts/湖仓.py sync --dir 书目录`。Markdown 与 generic TXT 均按清单识别正文，大纲和未确认资料须显式检索。
+
+`--force` 整目录替换，成功后保留同级 `.aj_backup_*`。检测到根目录项目状态或待确认、审读中的非占位文件会拒绝替换并返回 6。其他自定义文件可能只保留在备份内。
+
+若切换中断，先停止其他写入，保留日志、暂存目录和备份。用本地源码环境运行 `python -m aj_novel_importer recover 目标目录`，再运行 `python -m aj_novel_importer check 目标目录`。目标存在时只校验，缺失时校验并恢复备份。仅处理可唯一匹配的事务。若失败请保留现场人工核对，禁止强制重试。

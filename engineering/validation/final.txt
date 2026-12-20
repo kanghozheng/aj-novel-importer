@@ -1,0 +1,110 @@
+2026-12-20T13:04:08+09:00 Windows 10 AMD64 Python 3.11.7
+HEAD 82c3d6f614fb7d49783266bd346e113aa3c9460d
+SHA256 of sorted relative path + NUL + LF-normalized bytes + NUL (src/tests/scripts/examples/benchmarks + pyproject.toml/requirements-dev.txt): 42fdbb09e9c1fa9e1b5a396dee4967da45ff2be47bc489cc9be499366a5fa557
+$ python -m pip list --format=freeze
+aj-novel-importer==1.0.0
+annotated-doc==0.0.7
+annotated-types==0.8.0
+ast_serialize==0.13.1
+colorama==0.4.6
+coverage==7.18.0
+hypothesis==6.177.1
+iniconfig==2.3.1
+librt==0.17.0
+markdown-it-py==4.4.0
+mdurl==0.1.2
+mypy==2.5.0
+mypy_extensions==1.2.0
+packaging==26.4
+pathspec==1.1.1
+pip==26.3.1
+pluggy==1.7.0
+pydantic==2.14.4
+pydantic_core==2.50.5
+Pygments==2.21.0
+pytest==9.2.0
+pytest-cov==7.1.0
+PyYAML==6.0.5
+rich==15.0.0
+ruff==0.17.8
+setuptools==84.2.1
+shellingham==1.5.4
+sortedcontainers==2.4.0
+typer==0.29.5
+typer-slim==0.24.0
+types-PyYAML==6.0.12.20261217
+typing_extensions==4.16.0
+typing-inspection==0.4.5
+
+exit=0 2026-12-20T13:04:09+09:00
+$ python -m pytest tests/unit/test_architecture_boundaries.py -q
+....                                                                     [100%]
+4 passed in 0.17s
+
+exit=0 2026-12-20T13:04:10+09:00
+$ python -m ruff check src tests
+All checks passed!
+
+exit=0 2026-12-20T13:04:10+09:00
+$ python -m ruff format --check src tests
+66 files already formatted
+
+exit=0 2026-12-20T13:04:10+09:00
+$ python -m mypy src tests
+Success: no issues found in 65 source files
+
+exit=0 2026-12-20T13:04:11+09:00
+$ python -m pytest tests/unit tests/integration tests/regression --hypothesis-profile=ci --cov=aj_novel_importer --cov-report=term-missing --cov-fail-under=90 -q
+........................................................................ [ 69%]
+.........s.....................                                          [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.11.7-final-0 _______________
+
+Name                                                 Stmts   Miss  Cover   Missing
+----------------------------------------------------------------------------------
+src\aj_novel_importer\__init__.py                        3      0   100%
+src\aj_novel_importer\__main__.py                        4      4     0%   3-8
+src\aj_novel_importer\adapters\__init__.py              13      1    92%   28
+src\aj_novel_importer\adapters\aj_novel.py              44      1    98%   84
+src\aj_novel_importer\adapters\base.py                  83      9    89%   24, 32, 84, 97-99, 241-243
+src\aj_novel_importer\adapters\generic.py               15      1    93%   27
+src\aj_novel_importer\analysis\__init__.py               2      0   100%
+src\aj_novel_importer\analysis\batching.py              63      1    98%   67
+src\aj_novel_importer\analysis\capacity.py             112     15    87%   79, 94, 96-97, 101-110, 177, 184
+src\aj_novel_importer\analysis\fingerprint.py           42      0   100%
+src\aj_novel_importer\analysis\statistics.py            46      1    98%   60
+src\aj_novel_importer\analysis\validator.py             80      9    89%   59, 73, 78, 114, 120-124
+src\aj_novel_importer\cli.py                           158     17    89%   78-83, 95, 101, 408, 446, 482, 487-488, 493-494, 501, 506
+src\aj_novel_importer\config.py                         99      9    91%   100, 106, 114, 116, 118, 120, 122, 124, 126
+src\aj_novel_importer\contracts\__init__.py              6      0   100%
+src\aj_novel_importer\contracts\chapter.py              73      6    92%   79, 100, 102, 105, 107, 112
+src\aj_novel_importer\contracts\manifest.py            109     11    90%   127, 132, 136, 145, 150, 152, 154, 156, 158, 169, 173
+src\aj_novel_importer\contracts\material.py             33      0   100%
+src\aj_novel_importer\contracts\report.py              120      4    97%   39, 45, 49, 79
+src\aj_novel_importer\core\__init__.py                   2      0   100%
+src\aj_novel_importer\core\encoding.py                 185     13    93%   29-30, 88, 107, 165, 176-177, 179, 186, 203, 275, 287, 347
+src\aj_novel_importer\core\materials.py                131      4    97%   109, 117, 131, 159
+src\aj_novel_importer\core\normalizer.py                24      0   100%
+src\aj_novel_importer\core\numbering.py                190     13    93%   117, 140, 151, 160, 197, 206, 226, 247, 262, 274, 299, 301, 303
+src\aj_novel_importer\core\reader.py                   209     28    87%   157-158, 193-197, 219-220, 229, 236-240, 248-251, 293-294, 324, 326, 345, 348, 353, 375, 379
+src\aj_novel_importer\core\splitter.py                 316     21    93%   194, 198, 201, 204-205, 237-238, 245-246, 252-253, 256-257, 313-314, 381, 424, 437, 464, 470, 623
+src\aj_novel_importer\exceptions.py                     54      0   100%
+src\aj_novel_importer\services\__init__.py               6      0   100%
+src\aj_novel_importer\services\corrections.py          189     18    90%   107, 111, 117-118, 122-123, 126, 130-131, 164-165, 184, 215, 300, 326, 331, 347, 371
+src\aj_novel_importer\services\importer.py             282     30    89%   111-115, 124, 127, 133-134, 138, 143, 146, 151, 217, 249, 346, 367, 416, 640, 769, 781, 821, 828, 836-837, 846, 856, 873, 876, 883
+src\aj_novel_importer\services\incremental.py          253     21    92%   60, 62, 80-82, 106, 108, 182-183, 206, 404-419, 426-429, 479-493
+src\aj_novel_importer\services\input_protection.py      25      1    96%   43
+src\aj_novel_importer\services\recovery.py             170     24    86%   37, 95-102, 186, 192, 212-215, 232-233, 251, 257-265, 268-275, 311, 313, 325, 327-328, 332
+----------------------------------------------------------------------------------
+TOTAL                                                 3141    262    92%
+Required test coverage of 90% reached. Total coverage: 91.66%
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_input_protection.py:36: Symlinks unavailable: [WinError 1314] Windows symlink privilege unavailable
+102 passed, 1 skipped in 30.72s
+
+exit=0 2026-12-20T13:04:43+09:00
+$ python -m pytest tests/performance/test_smoke_500k.py -q
+.                                                                        [100%]
+1 passed in 6.43s
+
+exit=0 2026-12-20T13:04:51+09:00

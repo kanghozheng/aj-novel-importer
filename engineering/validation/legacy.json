@@ -1,0 +1,16 @@
+{
+  "source": "Historical synthetic run before recovery fix. Separate force trial.",
+  "crash": "exit=77",
+  "check": "exit=2\n[ERROR:USAGE_OR_CONFIG_ERROR] Project directory does not exist: 旧版断电\\项目",
+  "force": "exit=0",
+  "snapshot": {
+    "target": false,
+    "backup_equal": true,
+    "residual": [
+      ".aj_backup_20261220T033952Z_117b825a",
+      ".aj_recovery_20261220T033952Z_117b825a.json",
+      ".aj_staging_20261220T033952Z_117b825a"
+    ],
+    "draft_exists": false
+  }
+}
