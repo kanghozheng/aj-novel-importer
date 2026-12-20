@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import time
 import uuid
@@ -25,12 +26,28 @@ DEFAULT_WIN_LOCK_RETRY_DELAYS: Final[tuple[float, ...]] = (0.1, 0.3, 0.9)
 
 def check_target_writable(target_dir: Path, *, force: bool) -> None:
     """Validate that ``target_dir`` does not conflict unless ``--force`` is granted."""
+    if inspect_recovery_artifacts(target_dir):
+        raise TargetConflictOrLockedError(
+            "Pending transaction. Stop other writers and inspect the journal before using recover.",
+            error_code="RECOVERY_REQUIRED",
+        )
     if not target_dir.exists():
         return
     if target_dir.is_file():
         raise TargetConflictOrLockedError(
             f"Target output path exists as a regular file: {target_dir}",
             error_code="TARGET_IS_FILE",
+        )
+    if force and (
+        (target_dir / "01-项目状态.md").exists()
+        or any(
+            f.is_file() and f.name != "PLACEHOLDER.md"
+            for sub in ("待确认", "审读")
+            for f in (target_dir / sub).rglob("*")
+        )
+    ):
+        raise TargetConflictOrLockedError(
+            "Writing workspace detected. Import to a new directory.", error_code="WRITING_WORKSPACE"
         )
     if not force:
         raise TargetConflictOrLockedError(
@@ -149,9 +166,13 @@ class StagingTransaction:
             "backup_dir": str(self.backup_dir),
             "phase": phase,
         }
-        self.journal_path.write_text(
-            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
+        tmp = self.journal_path.with_suffix(".tmp")
+        with tmp.open("x", encoding="utf-8") as file:
+            json.dump(payload, file, ensure_ascii=False)
+            file.flush()
+            os.fsync(file.fileno())
+        rename_directory_with_retry(
+            tmp, self.journal_path, retry_delays=self.retry_delays, sleep_fn=self.sleep_fn
         )
 
     def verify_staged_files(
@@ -193,8 +214,8 @@ class StagingTransaction:
                 self.journal_path.unlink(missing_ok=True)
             raise
 
-        self._write_journal("COMMIT_PENDING")
         try:
+            self._write_journal("COMMIT_PENDING")
             self._do_rename(self.staging_dir, self.target_dir)
         except BaseException:
             # Compensating rollback: restore backup back to target_dir
@@ -217,7 +238,7 @@ class StagingTransaction:
             raise
 
         self._committed = True
-        _safe_rmtree(self.backup_dir)
+        # Retain the prior tree, including files outside the manifest.
         if self.journal_path.exists():
             self.journal_path.unlink(missing_ok=True)
 
@@ -243,6 +264,15 @@ def inspect_recovery_artifacts(project_dir: Path) -> list[DiagnosticIssue]:
             )
             continue
 
+        if not isinstance(data, dict) or not isinstance(data.get("target_dir"), str):
+            issues.append(
+                DiagnosticIssue(
+                    code="CORRUPT_RECOVERY_JOURNAL",
+                    severity="warning",
+                    message=f"Invalid journal {journal.name}",
+                )
+            )
+            continue
         recorded_target = data.get("target_dir")
         if recorded_target is None or Path(str(recorded_target)).resolve() == resolved:
             phase = data.get("phase", "UNKNOWN")
@@ -268,3 +298,38 @@ __all__ = [
     "inspect_recovery_artifacts",
     "rename_directory_with_retry",
 ]
+
+
+def pending_transaction(project: Path) -> tuple[Path, Path]:
+    """Select one sibling journal. Never trust a free-form backup path."""
+    project = project.resolve()
+    matches = []
+    for journal in project.parent.glob(".aj_recovery_*.json"):
+        try:
+            data = json.loads(journal.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("target_dir"), str):
+                raise ValueError
+            if Path(data["target_dir"]).resolve() != project:
+                continue
+            tx = journal.stem.removeprefix(".aj_recovery_")
+            backup = project.parent / f".aj_backup_{tx}"
+            if (
+                not tx
+                or data.get("tx_id") != tx
+                or data.get("phase") not in ("BACKUP_PENDING", "COMMIT_PENDING")
+                or data.get("backup_dir") != str(backup)
+                or backup.resolve() != backup
+                or journal.resolve() != journal
+                or backup == project
+            ):
+                raise ValueError
+            matches.append((journal, backup))
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise TargetConflictOrLockedError(
+                f"Inspect invalid journal: {journal.name}", error_code="INVALID_RECOVERY"
+            ) from exc
+    if len(matches) != 1:
+        raise TargetConflictOrLockedError(
+            "Expected one matching journal. Inspect manually.", error_code="RECOVERY_CONFLICT"
+        )
+    return matches[0]

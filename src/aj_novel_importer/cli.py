@@ -26,6 +26,7 @@ from aj_novel_importer.exceptions import (
     EXIT_OK_WITH_WARNINGS,
     EXIT_USAGE_OR_CONFIG_ERROR,
     ImporterError,
+    TargetConflictOrLockedError,
     UsageOrConfigError,
 )
 from aj_novel_importer.services import (
@@ -386,8 +387,33 @@ def import_cmd(
         f"target='{output}'"
     )
 
+    if force and not dry_run:
+        _safe_write_line(
+            "Previous trees, if any, are retained as sibling .aj_backup_* directories."
+        )
     if strict_warnings and has_actionable_warnings(mf):
         return EXIT_OK_WITH_WARNINGS
+    return EXIT_OK
+
+
+@app.command("recover")
+def recover_cmd(project_dir: Path) -> int:
+    """After stopping other writers, restore a missing project or verify an existing one."""
+    from aj_novel_importer.services.recovery import pending_transaction
+
+    target = project_dir.resolve()
+    journal, backup = pending_transaction(target)
+    if not target.exists():
+        if not backup.is_dir() or project_dir.is_symlink():
+            raise TargetConflictOrLockedError(
+                "No verified backup available.", error_code="MISSING_BACKUP"
+            )
+        check_project(backup)
+        backup.rename(target)
+    # Never replace an existing destination. Preserve any staging and backup for review.
+    check_project(target)
+    journal.rename(journal.with_suffix(".resolved"))
+    _safe_write_line(f"[RECOVERED] verified={target} journal={journal.stem}")
     return EXIT_OK
 
 
